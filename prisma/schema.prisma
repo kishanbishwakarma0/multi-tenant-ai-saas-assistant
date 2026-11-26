@@ -1,0 +1,88 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  STAFF
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model Organization {
+  id             String          @id @default(cuid())
+  name           String
+  category       String
+  workingHours   Json?
+  widgetColor    String          @default("#0f172a")
+  welcomeMessage String          @default("Hello! How can I help you today?")
+  createdAt      DateTime        @default(now())
+
+  users          User[]
+  services       Service[]
+  appointments   Appointment[]
+  knowledgeBases KnowledgeBase[]
+}
+
+model User {
+  id             String       @id @default(cuid())
+  clerkUserId    String       @unique
+  email          String       @unique
+  role           Role         @default(OWNER)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model Service {
+  id              String        @id @default(cuid())
+  name            String
+  description     String?
+  durationMinutes Int
+  price           Decimal       @db.Decimal(10, 2)
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
+
+  @@index([organizationId])
+}
+
+model Appointment {
+  id             String            @id @default(cuid())
+  customerName   String
+  customerPhone  String
+  date           DateTime
+  status         AppointmentStatus @default(PENDING)
+  serviceId      String
+  service        Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([serviceId])
+  @@index([organizationId, date])
+}
+
+model KnowledgeBase {
+  id             String                      @id @default(cuid())
+  content        String
+  embedding      Unsupported("vector(768)")?
+  organizationId String
+  organization   Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
